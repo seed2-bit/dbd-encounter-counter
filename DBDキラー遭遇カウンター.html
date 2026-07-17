@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>DBD キラー遭遇統計</title>
+
+<style>
+body{
+    font-family:sans-serif;
+    background:#111;
+    color:#eee;
+    margin:20px;
+}
+
+h1{
+    text-align:center;
+}
+
+.box{
+    background:#222;
+    padding:15px;
+    margin:10px 0;
+    border-radius:10px;
+}
+
+.stats{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.stat{
+    background:#333;
+    padding:15px;
+    border-radius:8px;
+    flex:1;
+    min-width:120px;
+    text-align:center;
+}
+
+.kill{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:30px;
+    background:#222;
+    padding:10px;
+    margin:5px 0;
+    border-radius:8px;
+}
+
+.kill div:first-child{
+    text-align:center;
+    min-width:120px;
+}
+
+
+button{
+    font-size:18px;
+    padding:5px 15px;
+    cursor:pointer;
+    margin:2px;
+}
+
+.plus{
+    background:#2ecc71;
+}
+
+.minus{
+    background:#e74c3c;
+}
+
+.reset{
+    background:#555;
+    color:white;
+    width:100%;
+}
+
+.rank{
+    margin:5px 0;
+    text-align:center;
+}
+
+.rankingButtons{
+    text-align:center;
+    margin-bottom:10px;
+}
+
+.count{
+    color:#4db8ff;
+    font-weight:bold;
+}
+
+.percent{
+    color:#ffd54f;
+    font-weight:bold;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>DBD キラー遭遇統計</h1>
+
+
+<div class="box stats">
+
+<div class="stat">
+今日<br>
+<span id="today">0</span>戦
+</div>
+
+<div class="stat">
+今月<br>
+<span id="month">0</span>戦
+</div>
+
+<div class="stat">
+全期間<br>
+<span id="all">0</span>戦
+</div>
+
+</div>
+
+
+<div class="box">
+
+<h2>遭遇ランキング</h2>
+
+<div class="rankingButtons">
+    <button onclick="renderRanking('today')">今日</button>
+    <button onclick="renderRanking('month')">今月</button>
+    <button onclick="renderRanking('all')">全期間</button>
+</div>
+<div id="ranking"></div>
+</div>
+
+
+<div class="box">
+
+<h2>キラー一覧</h2>
+
+<div id="list"></div>
+
+</div>
+
+
+<button class="reset" onclick="resetData()">
+全データリセット
+</button>
+
+<button class="reset" onclick="exportJSON()">
+JSONバックアップ保存
+</button>
+
+<input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+
+<button class="reset" onclick="document.getElementById('importFile').click()">
+JSON復元
+</button>
+
+
+<script>
+
+const killers=[
+"トラッパー",
+"レイス",
+"ヒルビリー",
+"ナース",
+"ハグ",
+"ドクター",
+"ハントレス",
+"シェイプ",
+"カニバル",
+"ナイトメア",
+"ピッグ",
+"クラウン",
+"スピリット",
+"リージョン",
+"プレイグ",
+"ゴーストフェイス",
+"デモゴルゴン",
+"鬼",
+"デススリンガー",
+"エクセキューショナー",
+"ブライト",
+"ツインズ",
+"トリックスター",
+"ネメシス",
+"セノバイト",
+"アーティスト",
+"貞子",
+"ドレッジ",
+"ウェスカー",
+"ナイト",
+"スカルマーチャント",
+"シンギュラリティ",
+"ゼノモーフ",
+"チャッキー",
+"アンノウン",
+"リッチ",
+"ダークロード",
+"ハウンドマスター",
+"喰種",
+"アニマトロニック",
+"ガスー",
+"ファースト",
+"ジェイソン"
+];
+
+
+let data=JSON.parse(localStorage.getItem("dbdCounter")) || {};
+
+killers.forEach(k=>{
+    if(!data[k]){
+        data[k]=[];
+    }
+});
+
+
+function save(){
+    localStorage.setItem(
+        "dbdCounter",
+        JSON.stringify(data)
+    );
+}
+
+
+function add(k){
+
+    data[k].push(
+        new Date().toISOString()
+    );
+
+    save();
+    render();
+}
+
+
+function minus(k){
+
+    if(data[k].length>0){
+        data[k].pop();
+    }
+
+    save();
+    render();
+}
+
+
+
+function countToday(){
+
+    let d=new Date();
+
+    return Object.values(data)
+    .flat()
+    .filter(x=>{
+        let t=new Date(x);
+        return t.toDateString()
+        === d.toDateString();
+    }).length;
+}
+
+
+
+function countMonth(){
+
+    let d=new Date();
+
+    return Object.values(data)
+    .flat()
+    .filter(x=>{
+
+        let t=new Date(x);
+
+        return t.getFullYear()
+        ===d.getFullYear()
+        &&
+        t.getMonth()
+        ===d.getMonth();
+
+    }).length;
+}
+
+
+
+function total(){
+
+    return Object.values(data)
+    .flat()
+    .length;
+}
+
+
+
+function render(){
+
+document.getElementById("today")
+.innerText=countToday();
+
+document.getElementById("month")
+.innerText=countMonth();
+
+document.getElementById("all")
+.innerText=total();
+
+
+
+let list=document.getElementById("list");
+
+list.innerHTML="";
+
+
+let totalCount=total();
+
+
+killers.forEach(k=>{
+
+let c=data[k].length;
+
+let rate=
+totalCount?
+((c/totalCount)*100).toFixed(1):
+0;
+
+
+list.innerHTML+=`
+
+<div class="kill">
+
+<div>
+<b>${k}</b><br>
+${c}回 (${rate}%)
+</div>
+
+<div>
+<button class="minus"
+onclick="minus('${k}')">
+−
+</button>
+
+<button class="plus"
+onclick="add('${k}')">
+＋
+</button>
+</div>
+
+</div>
+
+`;
+
+});
+
+renderRanking(rankingMode);
+
+}
+
+
+
+
+
+function resetData(){
+
+if(confirm("全データを削除しますか？")){
+
+localStorage.removeItem("dbdCounter");
+
+location.reload();
+
+}
+
+}
+
+// JSONバックアップ保存
+function exportJSON(){
+
+    let blob = new Blob(
+        [JSON.stringify(data, null, 2)],
+        {type:"application/json"}
+    );
+
+    let url = URL.createObjectURL(blob);
+
+    let a = document.createElement("a");
+
+    a.href = url;
+
+    a.download =
+    "DBD_counter_backup_" +
+    new Date().toISOString().slice(0,10) +
+    ".json";
+
+    a.click();
+
+    URL.revokeObjectURL(url);
+}
+
+
+
+// JSON復元
+function importJSON(event){
+
+    let file = event.target.files[0];
+
+    if(!file) return;
+
+
+    if(!confirm(
+        "現在のデータを上書きして復元しますか？"
+    )){
+        return;
+    }
+
+
+    let reader = new FileReader();
+
+
+    reader.onload=function(e){
+
+        try{
+
+            data = JSON.parse(e.target.result);
+
+
+            save();
+
+            render();
+
+
+            alert(
+            "JSON復元が完了しました"
+            );
+
+
+        }catch(error){
+
+            alert(
+            "JSONファイルが正しくありません"
+            );
+
+        }
+
+    };
+
+
+    reader.readAsText(file);
+
+}
+
+let rankingMode="all";
+
+function renderRanking(mode){
+
+    rankingMode=mode;
+
+    let now=new Date();
+
+    let ranking=killers.map(k=>{
+
+        let count=0;
+
+        data[k].forEach(t=>{
+
+            let d=new Date(t);
+
+            if(mode=="today"){
+
+                if(d.toDateString()==now.toDateString())
+                    count++;
+
+            }
+            else if(mode=="month"){
+
+                if(
+                    d.getFullYear()==now.getFullYear()
+                    &&
+                    d.getMonth()==now.getMonth()
+                )
+                    count++;
+
+            }
+            else{
+
+                count++;
+
+            }
+
+        });
+
+        return{
+            name:k,
+            count:count
+        };
+
+    }).sort((a,b)=>b.count-a.count);
+
+    let r=document.getElementById("ranking");
+
+    r.innerHTML="";
+
+let rank = 0;
+let lastCount = -1;
+
+// 現在表示している期間（今日・今月・全期間）の総試合数
+let totalCount = ranking.reduce((sum, x) => sum + x.count, 0);
+
+ranking.forEach((x)=>{
+
+    if(x.count <= 0) return;
+
+    // 同率は同じ順位（順位は飛ばさない）
+    if(x.count != lastCount){
+        rank++;
+        lastCount = x.count;
+    }
+
+    let rate = totalCount
+        ? ((x.count / totalCount) * 100).toFixed(1)
+        : "0.0";
+
+r.innerHTML += `
+<div class="rank">
+    ${rank}位　${x.name}
+    <span class="count">${x.count}回</span>
+    (<span class="percent">${rate}%</span>)
+</div>`;
+
+
+});
+
+}
+
+render();renderRanking(rankingMode);
+
+
+
+</script>
+
+</body>
+</html>
